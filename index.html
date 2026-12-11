@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>RUTA LIST</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#0F1526;
+    --surface:#1A2140;
+    --surface-2:#232C52;
+    --line:#323C68;
+    --accent:#FF5A36;
+    --accent-2:#FFB199;
+    --ok:#2FBF71;
+    --warn:#FFC93C;
+    --text:#F1F3FA;
+    --muted:#8B93B3;
+    --claro-tag:#4AC1E0;
+    --temu-tag:#FF5A36;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--ink);color:var(--text);font-family:'Inter',sans-serif;padding-bottom:90px;}
+  h1,h2,h3{font-family:'Space Grotesk',sans-serif;margin:0;}
+  .app{max-width:520px;margin:0 auto;padding:0 16px;}
+  header.top{position:sticky;top:0;background:var(--ink);z-index:20;padding:18px 0 12px;border-bottom:1px solid var(--line);}
+  .brand{display:flex;align-items:baseline;gap:8px;}
+  .brand h1{font-size:22px;letter-spacing:0.5px;}
+  .brand .dot{width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px rgba(255,90,54,0.18);}
+  .sub{color:var(--muted);font-size:12.5px;margin-top:2px;}
+  nav.tabs{display:flex;gap:6px;margin-top:14px;overflow-x:auto;}
+  nav.tabs button{flex:none;background:transparent;border:1px solid var(--line);color:var(--muted);padding:8px 13px;border-radius:20px;font-size:13px;font-weight:600;font-family:'Inter';cursor:pointer;}
+  nav.tabs button.active{background:var(--accent);border-color:var(--accent);color:#fff;}
+  section{display:none;padding-top:16px;}
+  section.active{display:block;}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px;}
+  label{display:block;font-size:11.5px;text-transform:uppercase;letter-spacing:0.6px;color:var(--muted);margin-bottom:5px;margin-top:12px;font-weight:600;}
+  label:first-child{margin-top:0;}
+  input,select,textarea{width:100%;background:var(--surface-2);border:1px solid var(--line);color:var(--text);padding:10px 11px;border-radius:9px;font-size:15px;font-family:'Inter';}
+  input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);}
+  textarea{resize:vertical;min-height:50px;}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--accent);color:#fff;border:none;padding:11px 16px;border-radius:10px;font-weight:700;font-size:14.5px;cursor:pointer;width:100%;margin-top:14px;font-family:'Inter';}
+  .btn.secondary{background:transparent;border:1px solid var(--line);color:var(--text);}
+  .btn.ok{background:var(--ok);}
+  .btn.small{width:auto;padding:7px 12px;font-size:13px;margin-top:0;}
+  .btn.ghost{background:transparent;color:var(--accent-2);border:1px dashed var(--line);}
+  .pkg-num{font-family:'JetBrains Mono',monospace;font-weight:700;color:var(--accent-2);font-size:13px;}
+  .tag{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:0.4px;padding:3px 8px;border-radius:6px;text-transform:uppercase;}
+  .tag.temu{background:rgba(255,90,54,0.18);color:#FF8A6A;}
+  .tag.claro{background:rgba(74,193,224,0.18);color:var(--claro-tag);}
+  .tag.mercadolibre{background:rgba(255,225,77,0.18);color:#FFE14D;}
+  .field-missing{color:var(--warn);text-decoration:underline;cursor:pointer;font-size:12.5px;}
+  .field-line{color:var(--muted);font-size:13px;margin-top:3px;}
+  .stop{position:relative;padding-left:26px;border-left:2px dashed var(--line);margin-left:6px;padding-bottom:16px;}
+  .stop:last-child{border-left:2px dashed transparent;padding-bottom:0;}
+  .stop::before{content:attr(data-n);position:absolute;left:-13px;top:0;width:24px;height:24px;background:var(--accent);border-radius:50%;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono';color:#fff;}
+  .stop.delivered::before{background:var(--ok);}
+  .stop-card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;}
+  .stop-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;}
+  .stop-name{font-weight:700;font-size:15px;}
+  .stop-addr{color:var(--muted);font-size:13px;margin-top:2px;}
+  .stop-actions{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap;}
+  .progress-wrap{margin-top:6px;}
+  .bar{height:8px;background:var(--surface-2);border-radius:6px;overflow:hidden;margin-top:5px;}
+  .bar>div{height:100%;background:var(--accent);}
+  #map{height:230px;border-radius:12px;margin-top:10px;border:1px solid var(--line);}
+  .empty{color:var(--muted);font-size:13.5px;text-align:center;padding:24px 8px;}
+  .thumb{width:100%;max-height:140px;object-fit:cover;border-radius:8px;margin-top:8px;border:1px solid var(--line);}
+  .thumb-row{display:flex;gap:8px;margin-top:8px;}
+  .thumb-row img{width:70px;height:70px;object-fit:cover;border-radius:8px;border:1px solid var(--line);}
+  .note{background:rgba(255,201,60,0.1);border:1px solid rgba(255,201,60,0.35);color:var(--warn);font-size:12.5px;padding:8px 10px;border-radius:8px;margin-top:8px;}
+  .banner{background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:12.5px;color:var(--muted);margin-bottom:12px;}
+  .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--surface-2);border:1px solid var(--accent);color:var(--text);padding:11px 18px;border-radius:10px;font-size:13.5px;z-index:99;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90%;text-align:center;}
+  .toast.show{opacity:1;}
+  select.reason{margin-top:8px;}
+  .stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;}
+  .stat{background:var(--surface-2);border-radius:10px;padding:10px;}
+  .stat .n{font-family:'JetBrains Mono';font-size:20px;font-weight:700;}
+  .stat .l{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:0.4px;}
+  a.calllink{color:var(--accent-2);text-decoration:none;font-weight:700;}
+  fieldset{border:none;padding:0;margin:0;}
+  .hidden{display:none !important;}
+</style>
+</head>
+<body>
+
+<!-- SELECTOR DE USUARIO -->
+<div id="login-screen" class="app" style="padding-top:60px;">
+  <div class="brand" style="justify-content:center;"><span class="dot"></span><h1>RUTA LIST</h1></div>
+  <div class="sub" style="text-align:center;margin-bottom:28px;">¿Quién va a usar la app ahora?</div>
+  <button class="btn" id="btn-login-admin" style="margin-top:0;">Administrador — Carga y monitoreo</button>
+  <button class="btn secondary" id="btn-login-u1" style="margin-top:12px;">Usuario 1 — Ejecutar ruta</button>
+</div>
+
+<div class="app hidden" id="main-app">
+  <header class="top">
+    <div class="brand"><span class="dot"></span><h1>RUTA LIST</h1></div>
+    <div class="sub">Reparto San Borja — hoy, <span id="todayLabel"></span> · <span id="userLabel"></span> · <a href="#" id="btn-switch-user" style="color:var(--accent-2);">cambiar</a></div>
+    <nav class="tabs">
+      <button data-tab="cargar" class="active">Cargar</button>
+      <button data-tab="ruta">Ruta</button>
+      <button data-tab="reportes">Reportes</button>
+    </nav>
+  </header>
+
+  <!-- CARGAR -->
+  <section id="tab-cargar" class="active">
+    <div class="banner">Toma foto a la etiqueta y el sistema intenta leer los datos. Si no salen bien, corrígelos a mano. Para Claro, ingresa directo sin foto.</div>
+
+    <div class="card">
+      <h3>Nuevo paquete</h3>
+      <label>Proveedor</label>
+      <select id="f-provider">
+        <option value="MercadoLibre" selected>Mercado Libre</option>
+        <option value="Temu">Temu</option>
+        <option value="Claro">Claro</option>
+        <option value="Otro">Otro</option>
+      </select>
+
+      <div id="ocr-block">
+        <label>Foto(s) de la etiqueta (puedes elegir varias)</label>
+        <input type="file" accept="image/*" id="f-labelphoto" multiple>
+        <button class="btn secondary small" id="btn-ocr" style="margin-top:8px;width:100%;">Leer etiqueta(s)</button>
+        <div id="ocr-status" style="font-size:12px;color:var(--muted);margin-top:6px;"></div>
+        <img id="ocr-preview" class="thumb hidden">
+      </div>
+
+      <div class="row2">
+        <div>
+          <label>N.° de paquete</label>
+          <input id="f-number" placeholder="28">
+        </div>
+        <div>
+          <label>Teléfono</label>
+          <input id="f-phone" placeholder="9xxxxxxxx">
+        </div>
+      </div>
+      <label>Nombre destinatario</label>
+      <input id="f-name" placeholder="Nombre y apellido">
+      <label>Dirección</label>
+      <input id="f-address" placeholder="Av. ... N.° ...">
+      <div class="row2">
+        <div>
+          <label>Distrito</label>
+          <input id="f-district" placeholder="San Borja, Surquillo...">
+        </div>
+        <div>
+          <label>Usuario (opcional)</label>
+          <input id="f-user" placeholder="Ej. ANGEL917">
+        </div>
+      </div>
+      <label>Fecha en la etiqueta (solo si no es hoy)</label>
+      <input type="date" id="f-labeldate">
+      <div class="note" id="geo-status" style="display:none;"></div>
+      <button class="btn" id="btn-save-pkg">Agregar a la lista</button>
+    </div>
+
+    <div class="card">
+      <h3>Punto de origen de hoy</h3>
+      <label>Dirección de partida</label>
+      <input id="f-origin" placeholder="Ej. Av. San Luis 1234, San Borja">
+      <button class="btn secondary" id="btn-save-origin">Guardar origen</button>
+      <div class="note" id="origin-status" style="display:none;"></div>
+    </div>
+
+    <div class="card">
+      <h3>Paquetes cargados hoy (<span id="count-loaded">0</span>)</h3>
+      <div id="loaded-list"></div>
+    </div>
+  </section>
+
+  <!-- RUTA -->
+  <section id="tab-ruta">
+    <div class="card">
+      <h3>Avance de hoy</h3>
+      <div class="stat-grid">
+        <div class="stat">
+          <div class="n" id="temu-progress">0/0</div>
+          <div class="l">Temu entregados</div>
+          <div class="bar"><div id="temu-bar" style="width:0%"></div></div>
+        </div>
+        <div class="stat">
+          <div class="n" id="claro-progress">0</div>
+          <div class="l">Claro entregados hoy</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Desvío en curso</h3>
+      <select class="reason" id="f-desvio">
+        <option value="">Sin desvío / ruta normal</option>
+        <option value="claro">Atendiendo entrega Claro</option>
+        <option value="personal">Desvío personal (almuerzo, Gael, etc.)</option>
+      </select>
+      <button class="btn secondary" id="btn-recalcular" style="margin-top:10px;">Recalcular ruta desde mi ubicación</button>
+      <div class="note" id="desvio-status" style="display:none;"></div>
+    </div>
+
+    <button class="btn" id="btn-calc-route">Calcular ruta óptima</button>
+    <div id="map"></div>
+
+    <div class="card" style="margin-top:14px;">
+      <h3>Agregar entrega Claro sobre la marcha</h3>
+      <div class="row2">
+        <input id="q-number" placeholder="N.°">
+        <input id="q-name" placeholder="Nombre">
+      </div>
+      <input id="q-address" placeholder="Dirección" style="margin-top:8px;">
+      <button class="btn ghost" id="btn-add-quick" style="color:var(--claro-tag);border-color:var(--claro-tag);">+ Insertar en la ruta</button>
+    </div>
+
+    <div id="route-list" style="margin-top:16px;"></div>
+  </section>
+
+  <!-- REPORTES -->
+  <section id="tab-reportes">
+    <div class="card">
+      <h3>Generar reporte</h3>
+      <label>Proveedor</label>
+      <select id="r-provider">
+        <option value="todos">Todos</option>
+        <option value="Temu">Temu</option>
+        <option value="Claro">Claro</option>
+        <option value="MercadoLibre">Mercado Libre</option>
+        <option value="Otro">Otro</option>
+      </select>
+      <div class="row2">
+        <div>
+          <label>Desde</label>
+          <input type="date" id="r-from">
+        </div>
+        <div>
+          <label>Hasta</label>
+          <input type="date" id="r-to">
+        </div>
+      </div>
+      <button class="btn" id="btn-preview-report">Ver resumen</button>
+      <button class="btn ok" id="btn-pdf">Descargar PDF</button>
+    </div>
+    <div class="card" id="report-summary" style="display:none;"></div>
+    <div class="card">
+      <h3>Historial de rutas</h3>
+      <div id="history-list"><div class="empty">Aún no hay rutas cerradas.</div></div>
+    </div>
+  </section>
+</div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/4.1.1/tesseract.min.js"></script>
+<script type="module">
+// ============================================================
+// CONFIGURACIÓN DE FIREBASE — reemplaza estos valores por los
+// de tu propio proyecto (ver instrucciones aparte). Esto es lo
+// único que hace que Nini y Jorge vean los mismos datos desde
+// cualquier dispositivo.
+// ============================================================
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "TU_API_KEY",
+  authDomain: "TU_PROYECTO.firebaseapp.com",
+  databaseURL: "https://TU_PROYECTO-default-rtdb.firebaseio.com",
+  projectId: "TU_PROYECTO",
+  storageBucket: "TU_PROYECTO.appspot.com",
+  messagingSenderId: "TU_SENDER_ID",
+  appId: "TU_APP_ID"
+};
+
+let fbApp=null, fbDb=null, fbRef=null, fbReady=false;
+try{
+  fbApp = initializeApp(firebaseConfig);
+  fbDb = getDatabase(fbApp);
+  fbRef = ref(fbDb, 'rutalist-state');
+  fbReady = true;
+}catch(e){ console.warn('Firebase no configurado aún, usando almacenamiento local del dispositivo.', e); }
+
+window.__rutalist_firebase = { fbReady, fbRef, set, onValue };
+
+(async function(){
+
+const todayStr = () => new Date().toISOString().slice(0,10);
+document.getElementById('todayLabel').textContent = new Date().toLocaleDateString('es-PE',{day:'2-digit',month:'long'});
+
+let state = { packages: [], origin: null, history: [] };
+let currentUser = localStorage.getItem('rutalist-user') || null;
+
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(window.__tt); window.__tt = setTimeout(()=>t.classList.remove('show'), 2600);
+}
+
+const __fb = window.__rutalist_firebase || {};
+
+async function save(){
+  try{
+    await window.storage.set('rutalist-state', JSON.stringify(state));
+  }catch(e){ console.error('storage local error', e); }
+  if(__fb.fbReady){
+    try{ await __fb.set(__fb.fbRef, state); }
+    catch(e){ console.error('firebase save error', e); toast('No se pudo sincronizar en la nube (revisa tu conexión)'); }
+  }
+}
+async function load(){
+  try{
+    const r = await window.storage.get('rutalist-state');
+    if(r && r.value){ state = JSON.parse(r.value); }
+  }catch(e){ /* no data yet */ }
+}
+await load();
+
+// Escucha cambios en vivo desde Firebase (así Nini y Jorge ven lo mismo)
+if(__fb.fbReady){
+  __fb.onValue(__fb.fbRef, (snap)=>{
+    const cloudState = snap.val();
+    if(cloudState){
+      state = cloudState;
+      if(!state.packages) state.packages=[];
+      if(!state.history) state.history=[];
+      renderLoaded(); renderRoute(); renderHistory();
+    }
+  });
+} else {
+  toast('Modo local: configura Firebase para sincronizar entre dispositivos');
+}
+if(!state.packages) state.packages = [];
+if(!state.history) state.history = [];
+
+// ---------- LOGIN / USUARIO ----------
+function applyUserView(){
+  document.getElementById('login-screen').classList.add('hidden');
+  document.getElementById('main-app').classList.remove('hidden');
+  const userNames = { admin: 'Administrador (carga y monitoreo)', usuario1: 'Usuario 1 (ejecución)' };
+  document.getElementById('userLabel').textContent = userNames[currentUser] || currentUser;
+  const tabsNav = document.querySelector('nav.tabs');
+  const btnCargar = tabsNav.querySelector('[data-tab="cargar"]');
+  const btnReportes = tabsNav.querySelector('[data-tab="reportes"]');
+  if(currentUser!=='admin'){
+    btnCargar.classList.add('hidden');
+    btnReportes.classList.add('hidden');
+    tabsNav.querySelector('[data-tab="ruta"]').click();
+  } else {
+    btnCargar.classList.remove('hidden');
+    btnReportes.classList.remove('hidden');
+  }
+}
+
+document.getElementById('btn-login-admin').addEventListener('click', ()=>{
+  currentUser='admin'; localStorage.setItem('rutalist-user','admin'); applyUserView();
+});
+document.getElementById('btn-login-u1').addEventListener('click', ()=>{
+  currentUser='usuario1'; localStorage.setItem('rutalist-user','usuario1'); applyUserView();
+});
+document.getElementById('btn-switch-user').addEventListener('click', (e)=>{
+  e.preventDefault();
+  currentUser=null; localStorage.removeItem('rutalist-user');
+  document.getElementById('main-app').classList.add('hidden');
+  document.getElementById('login-screen').classList.remove('hidden');
+});
+if(currentUser){ applyUserView(); }
+
+// ---------- TABS ----------
+document.querySelectorAll('nav.tabs button').forEach(b=>{
+  b.addEventListener('click',()=>{
+    document.querySelectorAll('nav.tabs button').forEach(x=>x.classList.remove('active'));
+    document.querySelectorAll('section').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');
+    document.getElementById('tab-'+b.dataset.tab).classList.add('active');
+    if(b.dataset.tab==='ruta'){ renderRoute(); initMap(); }
+    if(b.dataset.tab==='reportes'){ renderHistory(); }
+  });
+});
+
+// ---------- GEOCODING (Lima, cualquier distrito) ----------
+async function geocode(address, district){
+  try{
+    const suffix = district ? `, ${district}, Lima, Perú` : ', Lima, Perú';
+    const q = encodeURIComponent(address + suffix);
+    const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${q}`);
+    const data = await res.json();
+    if(data && data[0]) return { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) };
+  }catch(e){ console.error(e); }
+  return null;
+}
+
+function haversine(a,b){
+  const R=6371, toRad = d=>d*Math.PI/180;
+  const dLat = toRad(b.lat-a.lat), dLng = toRad(b.lng-a.lng);
+  const x = Math.sin(dLat/2)**2 + Math.cos(toRad(a.lat))*Math.cos(toRad(b.lat))*Math.sin(dLng/2)**2;
+  return R*2*Math.atan2(Math.sqrt(x), Math.sqrt(1-x));
+}
+
+// ---------- DISTRITOS DE LIMA (reconoce nombre cortado/mal impreso) ----------
+const LIMA_DISTRICTS = ['Ate','Barranco','Breña','Carabayllo','Chaclacayo','Chorrillos','Cieneguilla','Comas',
+  'El Agustino','Independencia','Jesús María','La Molina','La Victoria','Lima','Lince','Los Olivos',
+  'Lurigancho','Lurín','Magdalena del Mar','Miraflores','Pachacámac','Pucusana','Pueblo Libre','Puente Piedra',
+  'Punta Hermosa','Punta Negra','Rímac','San Bartolo','San Borja','San Isidro','San Juan de Lurigancho',
+  'San Juan de Miraflores','San Luis','San Martín de Porres','San Miguel','Santa Anita','Santa María del Mar',
+  'Santa Rosa','Santiago de Surco','Surco','Surquillo','Villa El Salvador','Villa María del Triunfo','Ancón'];
+
+function districtRegex(name){
+  const words = name.split(' ').map(w=>{
+    const clean = w.normalize('NFD').replace(/[̀-ͯ]/g,''); // sin tildes para tolerar OCR
+    const keep = Math.max(clean.length-2, 3); // tolera que falten hasta 2 letras al final
+    return clean.slice(0, keep).replace(/[.*+?^${}()|[\]\\]/g,'\\$&') + '\\w*';
+  });
+  return new RegExp('\\b'+words.join('\\s+')+'\\b','i');
+}
+const DISTRICT_PATTERNS = LIMA_DISTRICTS.map(d=>({ name:d, re:districtRegex(d) }));
+
+function normalizeDistrict(text){
+  const plain = text.normalize('NFD').replace(/[̀-ͯ]/g,'');
+  const explicit = plain.match(/Distrito:?\s*([^\n]+)/i);
+  const haystack = explicit ? explicit[1] : plain;
+  // Si calzan varios (ej. "Lima" dentro de "San Isidro, Lima"), gana el nombre
+  // más específico (más largo), para que "Lima" como ciudad no tape al distrito real.
+  let best = null;
+  for(const {name,re} of DISTRICT_PATTERNS){
+    if(re.test(haystack) && (!best || name.length>best.length)) best = name;
+  }
+  return best;
+}
+
+// ---------- OCR ----------
+function extractFieldsFromText(text){
+  const phoneMatch = text.match(/9\d{8}|\d{9}/);
+  const numMatch = text.match(/#?\s?(\d{1,4})\b/);
+  const lines = text.split('\n').map(l=>l.trim()).filter(Boolean);
+  return {
+    phone: phoneMatch ? phoneMatch[0] : '',
+    number: numMatch ? numMatch[1] : '',
+    name: lines[0] || '',
+    address: lines.slice(1).join(', '),
+    district: normalizeDistrict(text) || ''
+  };
+}
+
+async function createPackageFromFields(f){
+  const geo = await geocode(f.address, f.district);
+  const pkg = {
+    id: 'p'+Date.now()+Math.random().toString(36).slice(2,6),
+    date: todayStr(),
+    provider: document.getElementById('f-provider').value,
+    number: f.number, address: f.address, district: f.district,
+    name: f.name, phone: f.phone, user: f.user||'', labelDate: f.labelDate||'',
+    lat: geo ? geo.lat : null, lng: geo ? geo.lng : null,
+    status: 'pending', note:'', evidence:null, deliveredAt:null
+  };
+  state.packages.push(pkg);
+  return pkg;
+}
+
+let ocrBusy = false;
+document.getElementById('btn-ocr').addEventListener('click', async ()=>{
+  if(ocrBusy){ toast('Espera a que termine de procesar las fotos anteriores'); return; }
+  const rawFiles = Array.from(document.getElementById('f-labelphoto').files);
+  if(!rawFiles.length){ toast('Primero selecciona/toma la(s) foto(s)'); return; }
+
+  // Quita fotos repetidas (mismo archivo elegido dos veces, ej. si la galería
+  // lo muestra tanto en "Recientes" como en el álbum de WhatsApp).
+  const seen = new Set();
+  const files = rawFiles.filter(f=>{
+    const key = f.name+'|'+f.size+'|'+f.lastModified;
+    if(seen.has(key)) return false;
+    seen.add(key); return true;
+  });
+  const dupCount = rawFiles.length - files.length;
+
+  const status = document.getElementById('ocr-status');
+  const preview = document.getElementById('ocr-preview');
+  const btn = document.getElementById('btn-ocr');
+  ocrBusy = true; btn.disabled = true; btn.style.opacity='0.6';
+
+  try{
+    if(files.length===1){
+      const file = files[0];
+      const url = URL.createObjectURL(file);
+      preview.src = url; preview.classList.remove('hidden');
+      status.textContent = 'Leyendo etiqueta...';
+      try{
+        const { data:{ text } } = await Tesseract.recognize(file, 'spa');
+        status.textContent = 'Lectura lista. Revisa y corrige los campos si algo salió mal.';
+        const f = extractFieldsFromText(text);
+        if(f.phone) document.getElementById('f-phone').value = f.phone;
+        if(f.number) document.getElementById('f-number').value = f.number;
+        document.getElementById('f-name').value = document.getElementById('f-name').value || f.name;
+        document.getElementById('f-address').value = document.getElementById('f-address').value || f.address;
+        if(f.district) document.getElementById('f-district').value = f.district;
+      }catch(e){
+        console.error(e);
+        status.textContent = 'No se pudo leer automáticamente. Completa los campos a mano.';
+      }
+      return;
+    }
+
+    // Varias fotos: procesa y agrega un paquete por cada una automáticamente.
+    preview.classList.add('hidden');
+    let ok=0, fail=0;
+    for(let i=0;i<files.length;i++){
+      status.textContent = `Procesando foto ${i+1} de ${files.length}...`;
+      try{
+        const { data:{ text } } = await Tesseract.recognize(files[i], 'spa');
+        const f = extractFieldsFromText(text);
+        if(!f.address){ fail++; continue; }
+        await createPackageFromFields(f);
+        ok++;
+      }catch(e){ console.error(e); fail++; }
+    }
+    await save();
+    renderLoaded();
+    document.getElementById('f-labelphoto').value='';
+    const dupNote = dupCount? ` (se omitieron ${dupCount} foto(s) repetida(s) en la selección)`:'';
+    status.textContent = `${ok} paquete(s) agregado(s)${fail?`, ${fail} no se pudieron leer`:''}${dupNote}. Revisa "Cargados hoy" para completar lo que falte.`;
+    toast(`${ok} paquete(s) agregado(s)${dupNote}`);
+  } finally {
+    ocrBusy = false; btn.disabled = false; btn.style.opacity='';
+  }
+});
+
+// ---------- SAVE PACKAGE ----------
+document.getElementById('btn-save-pkg').addEventListener('click', async ()=>{
+  const number = document.getElementById('f-number').value.trim();
+  const address = document.getElementById('f-address').value.trim();
+  if(!number || !address){ toast('Falta número o dirección'); return; }
+  const district = document.getElementById('f-district').value.trim();
+  const geoStatus = document.getElementById('geo-status');
+  geoStatus.style.display='block'; geoStatus.textContent='Ubicando dirección...';
+  const geo = await geocode(address, district);
+  const pkg = {
+    id: 'p'+Date.now(),
+    date: todayStr(),
+    provider: document.getElementById('f-provider').value,
+    number, address, district,
+    name: document.getElementById('f-name').value.trim(),
+    phone: document.getElementById('f-phone').value.trim(),
+    user: document.getElementById('f-user').value.trim(),
+    labelDate: document.getElementById('f-labeldate').value,
+    lat: geo ? geo.lat : null, lng: geo ? geo.lng : null,
+    status: 'pending', note:'', evidence:null, deliveredAt:null
+  };
+  state.packages.push(pkg);
+  await save();
+  geoStatus.textContent = geo ? 'Dirección ubicada en el mapa ✓' : 'No se pudo ubicar en el mapa automáticamente (se ordenará al final)';
+  ['f-number','f-phone','f-name','f-address','f-district','f-user','f-labeldate'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('ocr-preview').classList.add('hidden');
+  renderLoaded();
+  toast('Paquete agregado');
+});
+
+document.getElementById('btn-save-origin').addEventListener('click', async ()=>{
+  const address = document.getElementById('f-origin').value.trim();
+  if(!address) return;
+  const st = document.getElementById('origin-status');
+  st.style.display='block'; st.textContent='Ubicando origen...';
+  const geo = await geocode(address);
+  state.origin = { address, lat: geo?geo.lat:null, lng: geo?geo.lng:null };
+  await save();
+  st.textContent = geo ? 'Origen guardado ✓' : 'Guardado, pero no se pudo ubicar en mapa';
+});
+
+// ---------- CAMPOS CON "NO HAY DATO" EDITABLE ----------
+function fieldSpan(p, field, label){
+  const val = p[field];
+  if(val) return `<span class="field-val">${label?label+': ':''}${val}</span>`;
+  return `<span class="field-missing" data-edit="${field}" data-id="${p.id}">${label?label+': ':''}No hay dato ✎</span>`;
+}
+function cardExtras(p){
+  const distritoLine = p.district
+    ? `<div class="field-line">Distrito: ${p.district}</div>`
+    : `<div class="field-line">⚠ ${fieldSpan(p,'district','Distrito')}</div>`;
+  const userLine = `<div class="field-line">${fieldSpan(p,'user','Usuario')}</div>`;
+  const phoneLine = `<div class="field-line">${fieldSpan(p,'phone','Teléfono')}</div>`;
+  const dateAlert = (p.labelDate && p.labelDate!==todayStr())
+    ? `<div class="note" style="display:block;">📅 Etiqueta: ${p.labelDate.split('-').reverse().join('/')} — entrega anticipada</div>`
+    : '';
+  return phoneLine + userLine + distritoLine + dateAlert;
+}
+function attachFieldEdit(containerId){
+  document.getElementById(containerId).addEventListener('click', async (e)=>{
+    const el = e.target.closest('.field-missing'); if(!el) return;
+    const field = el.dataset.edit; const id = el.dataset.id;
+    const pkg = state.packages.find(p=>p.id===id); if(!pkg) return;
+    const labelNames = {phone:'teléfono', user:'usuario', district:'distrito', number:'número de paquete'};
+    const val = prompt(`Ingresar ${labelNames[field]||field}:`, pkg[field]||'');
+    if(val===null) return;
+    pkg[field] = val.trim();
+    if(field==='district' && pkg.address){
+      const geo = await geocode(pkg.address, pkg.district);
+      if(geo){ pkg.lat=geo.lat; pkg.lng=geo.lng; }
+    }
+    await save();
+    renderLoaded(); renderRoute();
+    toast('Dato actualizado');
+  });
+}
+
+function renderLoaded(){
+  const list = document.getElementById('loaded-list');
+  const today = state.packages.filter(p=>p.date===todayStr());
+  document.getElementById('count-loaded').textContent = today.length;
+  if(!today.length){ list.innerHTML = '<div class="empty">Aún no cargaste paquetes hoy.</div>'; return; }
+  list.innerHTML = today.map(p=>`
+    <div class="stop-card" style="margin-bottom:8px;">
+      <div class="stop-top">
+        <div><span class="pkg-num">${p.number?("#"+p.number):fieldSpan(p,"number")}</span> &nbsp; <span class="tag ${p.provider.toLowerCase()}">${p.provider}</span></div>
+        <button class="btn ghost small" data-act="delete-pkg" data-id="${p.id}" style="color:var(--accent);border-color:var(--accent);padding:3px 8px;">Eliminar</button>
+      </div>
+      <div class="stop-name">${p.name||'(sin nombre)'}</div>
+      <div class="stop-addr">${p.address}</div>
+      ${cardExtras(p)}
+    </div>`).join('');
+}
+attachFieldEdit('loaded-list');
+document.getElementById('loaded-list').addEventListener('click', async (e)=>{
+  const btn = e.target.closest('button[data-act="delete-pkg"]'); if(!btn) return;
+  const id = btn.dataset.id;
+  const pkg = state.packages.find(p=>p.id===id); if(!pkg) return;
+  if(!confirm(`¿Eliminar el paquete ${pkg.number?('#'+pkg.number):''} (${pkg.name||'sin nombre'})?`)) return;
+  state.packages = state.packages.filter(p=>p.id!==id);
+  await save();
+  renderLoaded(); renderRoute();
+  toast('Paquete eliminado');
+});
+
+// ---------- ROUTE ----------
+let map, markers=[];
+function initMap(){
+  if(map) return;
+  map = L.map('map').setView([-12.086, -76.998], 14); // San Borja approx
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);
+}
+
+function pendingToday(){
+  return state.packages.filter(p=>p.date===todayStr() && p.status!=='delivered');
+}
+
+document.getElementById('btn-calc-route').addEventListener('click', ()=>{
+  computeRoute();
+});
+
+function computeRoute(){
+  initMap();
+  const pkgs = pendingToday();
+  const withGeo = pkgs.filter(p=>p.lat && p.lng);
+  const withoutGeo = pkgs.filter(p=>!p.lat || !p.lng);
+  let current = state.origin && state.origin.lat ? {lat:state.origin.lat,lng:state.origin.lng} : (withGeo[0]||null);
+  const ordered = [];
+  const pool = [...withGeo];
+  while(pool.length && current){
+    pool.sort((a,b)=> haversine(current,a) - haversine(current,b));
+    const next = pool.shift();
+    ordered.push(next);
+    current = next;
+  }
+  state.currentRoute = [...ordered, ...withoutGeo].map(p=>p.id);
+  save();
+  renderRoute();
+  drawMap([...ordered, ...withoutGeo]);
+  toast('Ruta calculada');
+}
+
+function drawMap(list){
+  initMap();
+  markers.forEach(m=>map.removeLayer(m)); markers=[];
+  const pts=[];
+  if(state.origin && state.origin.lat){
+    const om = L.marker([state.origin.lat,state.origin.lng]).addTo(map).bindPopup('Origen');
+    markers.push(om); pts.push([state.origin.lat,state.origin.lng]);
+  }
+  list.forEach((p,i)=>{
+    if(!p.lat) return;
+    const m = L.marker([p.lat,p.lng]).addTo(map).bindPopup(`${i+1}. #${p.number} — ${p.name||''}`);
+    markers.push(m); pts.push([p.lat,p.lng]);
+  });
+  if(pts.length) map.fitBounds(pts, {padding:[24,24]});
+}
+
+function orderedPending(){
+  const pkgs = pendingToday();
+  if(!state.currentRoute) return pkgs;
+  const map_ = new Map(pkgs.map(p=>[p.id,p]));
+  const ordered = state.currentRoute.map(id=>map_.get(id)).filter(Boolean);
+  const missing = pkgs.filter(p=>!state.currentRoute.includes(p.id));
+  return [...ordered, ...missing];
+}
+
+function renderRoute(){
+  const list = document.getElementById('route-list');
+  const pkgs = orderedPending();
+  if(!pkgs.length){ list.innerHTML = '<div class="empty">No hay paradas pendientes. Calcula la ruta o carga paquetes.</div>'; }
+  else{
+    list.innerHTML = pkgs.map((p,i)=>`
+      <div class="stop" data-n="${i+1}">
+        <div class="stop-card">
+          <div class="stop-top">
+            <div><span class="pkg-num">${p.number?("#"+p.number):fieldSpan(p,"number")}</span> &nbsp; <span class="tag ${p.provider.toLowerCase()}">${p.provider}</span></div>
+            <a class="calllink${p.phone?'':' field-missing'}" ${p.phone?`href="tel:${p.phone}"`:''} data-edit="${p.phone?'':'phone'}" data-id="${p.id}">Llamar</a>
+          </div>
+          <div class="stop-name">${p.name||'(sin nombre)'}</div>
+          <div class="stop-addr">${p.address}</div>
+          ${cardExtras(p)}
+          ${p.note?`<div class="note" style="display:block;">${p.note}</div>`:''}
+          <div class="stop-actions">
+            <button class="btn ok small" data-act="deliver" data-id="${p.id}">Marcar entregado</button>
+            <button class="btn secondary small" data-act="note" data-id="${p.id}">Nota</button>
+            <button class="btn secondary small" data-act="retry" data-id="${p.id}">Reintentar más tarde</button>
+          </div>
+        </div>
+      </div>`).join('');
+  }
+  updateProgress();
+}
+
+attachFieldEdit('route-list');
+
+document.getElementById('route-list').addEventListener('click', async (e)=>{
+  const btn = e.target.closest('button'); if(!btn) return;
+  const id = btn.dataset.id; const pkg = state.packages.find(p=>p.id===id);
+  if(!pkg) return;
+  if(btn.dataset.act==='deliver'){
+    const inp = document.createElement('input');
+    inp.type='file'; inp.accept='image/*'; inp.capture='environment';
+    inp.onchange = async ()=>{
+      const file = inp.files[0];
+      if(file){
+        const reader = new FileReader();
+        reader.onload = async ()=>{
+          pkg.evidence = reader.result;
+          pkg.status='delivered'; pkg.deliveredAt = new Date().toISOString();
+          await save(); renderRoute(); toast('Entrega registrada con evidencia');
+        };
+        reader.readAsDataURL(file);
+      } else {
+        pkg.status='delivered'; pkg.deliveredAt = new Date().toISOString();
+        await save(); renderRoute(); toast('Entrega registrada');
+      }
+    };
+    inp.click();
+  }
+  if(btn.dataset.act==='note'){
+    const n = prompt('Nota para este paquete:', pkg.note||'');
+    if(n!==null){ pkg.note=n; await save(); renderRoute(); }
+  }
+  if(btn.dataset.act==='retry'){
+    pkg.status='pending';
+    state.currentRoute = state.currentRoute.filter(x=>x!==pkg.id);
+    state.currentRoute.push(pkg.id);
+    await save(); renderRoute(); toast('Se movió al final de la ruta');
+  }
+});
+
+function updateProgress(){
+  const today = state.packages.filter(p=>p.date===todayStr());
+  const temu = today.filter(p=>p.provider==='Temu');
+  const claro = today.filter(p=>p.provider==='Claro');
+  const temuDone = temu.filter(p=>p.status==='delivered').length;
+  document.getElementById('temu-progress').textContent = `${temuDone}/${temu.length}`;
+  document.getElementById('temu-bar').style.width = temu.length? (temuDone/temu.length*100)+'%':'0%';
+  document.getElementById('claro-progress').textContent = claro.filter(p=>p.status==='delivered').length;
+}
+
+// quick add Claro
+document.getElementById('btn-add-quick').addEventListener('click', async ()=>{
+  const number = document.getElementById('q-number').value.trim();
+  const address = document.getElementById('q-address').value.trim();
+  const name = document.getElementById('q-name').value.trim();
+  if(!number || !address){ toast('Falta número o dirección'); return; }
+  toast('Ubicando y agregando a la ruta...');
+  const geo = await geocode(address);
+  const pkg = { id:'p'+Date.now(), date:todayStr(), provider:'Claro', number, address, name, phone:'', lat:geo?geo.lat:null, lng:geo?geo.lng:null, status:'pending', note:'', evidence:null, deliveredAt:null };
+  state.packages.push(pkg);
+  if(!state.currentRoute) state.currentRoute=[];
+  // insert nearest point in current route
+  if(geo && state.currentRoute.length){
+    let bestIdx = 0, bestDist = Infinity;
+    state.currentRoute.forEach((id,idx)=>{
+      const p = state.packages.find(x=>x.id===id);
+      if(p && p.lat){ const d = haversine(geo,p); if(d<bestDist){bestDist=d;bestIdx=idx;} }
+    });
+    state.currentRoute.splice(bestIdx+1,0,pkg.id);
+  } else {
+    state.currentRoute.push(pkg.id);
+  }
+  await save();
+  document.getElementById('q-number').value=''; document.getElementById('q-name').value=''; document.getElementById('q-address').value='';
+  renderRoute(); renderLoaded();
+  toast('Entrega Claro insertada en la ruta');
+});
+
+// deviation / recalculation
+document.getElementById('btn-recalcular').addEventListener('click', ()=>{
+  const reason = document.getElementById('f-desvio').value;
+  const st = document.getElementById('desvio-status');
+  st.style.display='block';
+  if(!navigator.geolocation){ st.textContent='Este navegador no da ubicación GPS.'; return; }
+  navigator.geolocation.getCurrentPosition((pos)=>{
+    const here = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+    if(!reason){
+      st.textContent = '⚠ Te desviaste de la ruta sin marcar el motivo. Si es Claro o algo personal, selecciónalo arriba.';
+    } else {
+      state.origin = { address: 'Ubicación actual', lat: here.lat, lng: here.lng };
+      computeRoute();
+      st.textContent = reason==='claro' ? 'Ruta recalculada desde tu ubicación tras atender Claro ✓' : 'Ruta recalculada tras tu desvío personal ✓';
+    }
+  }, ()=>{ st.textContent='No se pudo obtener tu ubicación (revisa permisos de GPS).'; });
+});
+
+// ---------- REPORTS ----------
+document.getElementById('r-from').value = todayStr();
+document.getElementById('r-to').value = todayStr();
+
+function filteredForReport(){
+  const provider = document.getElementById('r-provider').value;
+  const from = document.getElementById('r-from').value;
+  const to = document.getElementById('r-to').value;
+  return state.packages.filter(p=>{
+    if(p.status!=='delivered') return false;
+    if(provider!=='todos' && p.provider!==provider) return false;
+    if(from && p.date<from) return false;
+    if(to && p.date>to) return false;
+    return true;
+  });
+}
+
+document.getElementById('btn-preview-report').addEventListener('click', ()=>{
+  const items = filteredForReport();
+  const box = document.getElementById('report-summary');
+  box.style.display='block';
+  const byProv = {};
+  items.forEach(p=>{ byProv[p.provider]=(byProv[p.provider]||0)+1; });
+  box.innerHTML = `<h3>${items.length} entregas encontradas</h3>` +
+    Object.entries(byProv).map(([k,v])=>`<div style="margin-top:6px;">${k}: <b>${v}</b></div>`).join('') +
+    (items.length? '' : '<div class="empty">Nada en ese rango/proveedor.</div>');
+});
+
+document.getElementById('btn-pdf').addEventListener('click', async ()=>{
+  const items = filteredForReport();
+  if(!items.length){ toast('No hay entregas para ese filtro'); return; }
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+  let y = 16;
+  doc.setFontSize(16); doc.text('RUTA LIST — Reporte de entregas', 14, y); y+=8;
+  doc.setFontSize(10);
+  doc.text(`Proveedor: ${document.getElementById('r-provider').value} | Del ${document.getElementById('r-from').value} al ${document.getElementById('r-to').value}`,14,y); y+=6;
+  doc.text(`Total entregas: ${items.length}`,14,y); y+=10;
+  for(const p of items){
+    if(y>260){ doc.addPage(); y=16; }
+    doc.setFontSize(11); doc.text(`#${p.number} — ${p.provider} — ${p.name||''}`,14,y); y+=5;
+    doc.setFontSize(9); doc.text(p.address,14,y); y+=5;
+    doc.text(`Entregado: ${p.deliveredAt? new Date(p.deliveredAt).toLocaleString('es-PE'): ''}`,14,y); y+=5;
+    if(p.evidence){
+      try{ doc.addImage(p.evidence,'JPEG',14,y,30,30); }catch(e){}
+    }
+    y+=34;
+  }
+  doc.save(`ruta-list-reporte-${todayStr()}.pdf`);
+  toast('PDF descargado');
+});
+
+function renderHistory(){
+  const el = document.getElementById('history-list');
+  const dates = [...new Set(state.packages.map(p=>p.date))].sort().reverse();
+  if(!dates.length){ el.innerHTML='<div class="empty">Aún no hay historial.</div>'; return; }
+  el.innerHTML = dates.map(d=>{
+    const day = state.packages.filter(p=>p.date===d);
+    const delivered = day.filter(p=>p.status==='delivered').length;
+    return `<div class="stop-card" style="margin-bottom:8px;"><b>${d}</b><div class="stop-addr">${delivered} de ${day.length} entregados</div></div>`;
+  }).join('');
+}
+
+renderLoaded();
+renderRoute();
+})();
+</script>
+</body>
+</html>
