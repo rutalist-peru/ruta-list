@@ -208,6 +208,7 @@
 
     <button class="btn" id="btn-calc-route">Calcular ruta óptima</button>
     <div id="map"></div>
+    <div id="route-nav" style="margin-top:10px;"></div>
 
     <div class="card" style="margin-top:14px;">
       <h3>Agregar entrega Claro sobre la marcha</h3>
@@ -769,6 +770,45 @@ function drawMap(list){
   if(pts.length) map.fitBounds(pts, {padding:[24,24]});
 }
 
+function fullAddress(p){
+  return p.address + (p.district ? ', '+p.district : '') + ', Lima, Perú';
+}
+function wazeUrl(p){
+  return `https://waze.com/ul?q=${encodeURIComponent(fullAddress(p))}&navigate=yes`;
+}
+function buildMapsUrls(pkgs, origin){
+  const addrs = pkgs.map(fullAddress);
+  if(!addrs.length) return [];
+  const chunks = [];
+  const size = 10; // destino + hasta 9 paradas intermedias por tramo (límite práctico de Google Maps)
+  let startIdx = 0;
+  let currentOrigin = origin && origin.address ? origin.address : null;
+  while(startIdx < addrs.length){
+    const slice = addrs.slice(startIdx, startIdx+size);
+    const destination = slice[slice.length-1];
+    const waypoints = slice.slice(0,-1);
+    let url = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}&travelmode=driving`;
+    if(currentOrigin) url += `&origin=${encodeURIComponent(currentOrigin)}`;
+    if(waypoints.length) url += `&waypoints=${waypoints.map(encodeURIComponent).join('%7C')}`;
+    chunks.push(url);
+    currentOrigin = destination;
+    startIdx += size;
+  }
+  return chunks;
+}
+function renderRouteNav(){
+  const box = document.getElementById('route-nav');
+  const pkgs = orderedPending();
+  if(!pkgs.length){ box.innerHTML=''; return; }
+  const urls = buildMapsUrls(pkgs, state.origin);
+  const btns = urls.map((u,i)=>`<a class="btn secondary" style="display:block;margin-top:6px;text-align:center;" href="${u}" target="_blank">🗺️ Abrir${urls.length>1?(' tramo '+(i+1)):''} ruta en Google Maps</a>`).join('');
+  box.innerHTML = btns + `<button class="btn ghost" id="btn-copy-addrs" style="margin-top:6px;width:100%;">📋 Copiar direcciones en orden</button>`;
+  document.getElementById('btn-copy-addrs').addEventListener('click', ()=>{
+    const text = pkgs.map((p,i)=>`${i+1}. ${fullAddress(p)}`).join('\n');
+    navigator.clipboard.writeText(text).then(()=>toast('Direcciones copiadas')).catch(()=>toast('No se pudo copiar'));
+  });
+}
+
 function orderedPending(){
   const pkgs = pendingToday();
   if(!state.currentRoute) return pkgs;
@@ -789,6 +829,7 @@ function renderRoute(){
           <div class="stop-top">
             <div>${pkgNumberSpan(p)} &nbsp; <span class="tag ${p.provider.toLowerCase()}">${p.provider}</span></div>
             <a class="calllink${p.phone?'':' field-missing'}" ${p.phone?`href="tel:${p.phone}"`:''} data-edit="${p.phone?'':'phone'}" data-id="${p.id}">Llamar</a>
+            <a class="calllink" href="${wazeUrl(p)}" target="_blank" style="margin-left:8px;">Waze</a>
           </div>
           ${p.photo?`<a href="${p.photo}" target="_blank"><img src="${p.photo}" class="pkg-photo" alt="etiqueta"></a>`:''}
           <div class="stop-name">${p.name||'(sin nombre)'}</div>
@@ -803,6 +844,7 @@ function renderRoute(){
         </div>
       </div>`).join('');
   }
+  renderRouteNav();
   updateProgress();
 }
 
