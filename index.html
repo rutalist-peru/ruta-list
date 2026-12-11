@@ -54,6 +54,8 @@
   .tag.claro{background:rgba(74,193,224,0.18);color:var(--claro-tag);}
   .tag.mercadolibre{background:rgba(255,225,77,0.18);color:#FFE14D;}
   .field-missing{color:var(--warn);text-decoration:underline;cursor:pointer;font-size:12.5px;}
+  .pkg-photo{width:60px;height:60px;object-fit:cover;border-radius:8px;display:block;margin:6px 0;border:1px solid var(--line);}
+  .field-edit{cursor:pointer;}
   .field-line{color:var(--muted);font-size:13px;margin-top:3px;}
   .stop{position:relative;padding-left:26px;border-left:2px dashed var(--line);margin-left:6px;padding-bottom:16px;}
   .stop:last-child{border-left:2px dashed transparent;padding-bottom:0;}
@@ -68,6 +70,7 @@
   .bar{height:8px;background:var(--surface-2);border-radius:6px;overflow:hidden;margin-top:5px;}
   .bar>div{height:100%;background:var(--accent);}
   #map{height:230px;border-radius:12px;margin-top:10px;border:1px solid var(--line);}
+  #origin-map{height:200px;border-radius:12px;margin-top:10px;border:1px solid var(--line);display:none;}
   .empty{color:var(--muted);font-size:13.5px;text-align:center;padding:24px 8px;}
   .thumb{width:100%;max-height:140px;object-fit:cover;border-radius:8px;margin-top:8px;border:1px solid var(--line);}
   .thumb-row{display:flex;gap:8px;margin-top:8px;}
@@ -164,6 +167,8 @@
       <label>Dirección de partida</label>
       <input id="f-origin" placeholder="Ej. Av. San Luis 1234, San Borja">
       <button class="btn secondary" id="btn-save-origin">Guardar origen</button>
+      <button class="btn secondary" id="btn-pin-origin" style="margin-top:6px;">📍 O marcar el punto en el mapa</button>
+      <div id="origin-map"></div>
       <div class="note" id="origin-status" style="display:none;"></div>
     </div>
 
@@ -386,7 +391,14 @@ async function geocode(address, district){
   try{
     const suffix = district ? `, ${district}, Lima, Perú` : ', Lima, Perú';
     const q = encodeURIComponent(address + suffix);
-    const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${q}`);
+    const controller = new AbortController();
+    const timeout = setTimeout(()=>controller.abort(), 10000);
+    let res;
+    try{
+      res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${q}`, { signal: controller.signal });
+    } finally {
+      clearTimeout(timeout);
+    }
     const data = await res.json();
     if(data && data[0]) return { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) };
   }catch(e){ console.error(e); }
@@ -434,7 +446,13 @@ function normalizeDistrict(text){
 // ---------- OCR ----------
 function extractFieldsFromText(text){
   const phoneMatch = text.match(/9\d{8}|\d{9}/);
-  const numMatch = text.match(/#?\s?(\d{1,4})\b/);
+  // Prioridad 1: número de paquete escrito a mano con "#" delante (ej. "#1", "#23"),
+  // el patrón es específico y no se confunde con teléfonos, códigos, RUC, etc.
+  const markerMatch = text.match(/#\s?(\d{1,3})\b/);
+  // Prioridad 2 (respaldo): si no hay "#", intenta con cualquier número corto suelto
+  // en el texto — es una adivinanza de menor confianza, puede salir equivocada.
+  const genericMatch = text.match(/#?\s?(\d{1,4})\b/);
+  const numMatch = markerMatch || genericMatch;
   const lines = text.split('\n').map(l=>l.trim()).filter(Boolean);
   return {
     phone: phoneMatch ? phoneMatch[0] : '',
@@ -445,7 +463,26 @@ function extractFieldsFromText(text){
   };
 }
 
-async function createPackageFromFields(f){
+function compressImage(file, maxDim=700, quality=0.6){
+  return new Promise((resolve)=>{
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = ()=>{
+      let {width,height} = img;
+      if(width>height){ if(width>maxDim){ height*=maxDim/width; width=maxDim; } }
+      else{ if(height>maxDim){ width*=maxDim/height; height=maxDim; } }
+      const canvas = document.createElement('canvas');
+      canvas.width=width; canvas.height=height;
+      canvas.getContext('2d').drawImage(img,0,0,width,height);
+      URL.revokeObjectURL(url);
+      resolve(canvas.toDataURL('image/jpeg', quality));
+    };
+    img.onerror = ()=>{ URL.revokeObjectURL(url); resolve(null); };
+    img.src = url;
+  });
+}
+
+async function createPackageFromFields(f, photo){
   const geo = await geocode(f.address, f.district);
   const pkg = {
     id: 'p'+Date.now()+Math.random().toString(36).slice(2,6),
@@ -454,6 +491,7 @@ async function createPackageFromFields(f){
     number: f.number, address: f.address, district: f.district,
     name: f.name, phone: f.phone, user: f.user||'', labelDate: f.labelDate||'',
     lat: geo ? geo.lat : null, lng: geo ? geo.lng : null,
+    photo: photo||null,
     status: 'pending', note:'', evidence:null, deliveredAt:null
   };
   state.packages.push(pkg);
@@ -461,6 +499,7 @@ async function createPackageFromFields(f){
 }
 
 let ocrBusy = false;
+let pendingPhoto = null;
 document.getElementById('btn-ocr').addEventListener('click', async ()=>{
   if(ocrBusy){ toast('Espera a que termine de procesar las fotos anteriores'); return; }
   const rawFiles = Array.from(document.getElementById('f-labelphoto').files);
@@ -487,6 +526,7 @@ document.getElementById('btn-ocr').addEventListener('click', async ()=>{
       const url = URL.createObjectURL(file);
       preview.src = url; preview.classList.remove('hidden');
       status.textContent = 'Leyendo etiqueta...';
+      pendingPhoto = await compressImage(file);
       try{
         const { data:{ text } } = await Tesseract.recognize(file, 'spa');
         status.textContent = 'Lectura lista. Revisa y corrige los campos si algo salió mal.';
@@ -509,10 +549,13 @@ document.getElementById('btn-ocr').addEventListener('click', async ()=>{
     for(let i=0;i<files.length;i++){
       status.textContent = `Procesando foto ${i+1} de ${files.length}...`;
       try{
-        const { data:{ text } } = await Tesseract.recognize(files[i], 'spa');
+        const [{ data:{ text } }, photo] = await Promise.all([
+          Tesseract.recognize(files[i], 'spa'),
+          compressImage(files[i])
+        ]);
         const f = extractFieldsFromText(text);
         if(!f.address){ fail++; continue; }
-        await createPackageFromFields(f);
+        await createPackageFromFields(f, photo);
         ok++;
       }catch(e){ console.error(e); fail++; }
     }
@@ -546,6 +589,7 @@ document.getElementById('btn-save-pkg').addEventListener('click', async ()=>{
     user: document.getElementById('f-user').value.trim(),
     labelDate: document.getElementById('f-labeldate').value,
     lat: geo ? geo.lat : null, lng: geo ? geo.lng : null,
+    photo: pendingPhoto||null,
     status: 'pending', note:'', evidence:null, deliveredAt:null
   };
   state.packages.push(pkg);
@@ -553,6 +597,7 @@ document.getElementById('btn-save-pkg').addEventListener('click', async ()=>{
   geoStatus.textContent = geo ? 'Dirección ubicada en el mapa ✓' : 'No se pudo ubicar en el mapa automáticamente (se ordenará al final)';
   ['f-number','f-phone','f-name','f-address','f-district','f-user','f-labeldate'].forEach(id=>document.getElementById(id).value='');
   document.getElementById('ocr-preview').classList.add('hidden');
+  pendingPhoto = null;
   renderLoaded();
   toast('Paquete agregado');
 });
@@ -568,11 +613,49 @@ document.getElementById('btn-save-origin').addEventListener('click', async ()=>{
   st.textContent = geo ? 'Origen guardado ✓' : 'Guardado, pero no se pudo ubicar en mapa';
 });
 
+// ---------- MARCAR ORIGEN TOCANDO EL MAPA (alternativa si la búsqueda de dirección falla) ----------
+let originMap, originMarker;
+document.getElementById('btn-pin-origin').addEventListener('click', ()=>{
+  const box = document.getElementById('origin-map');
+  const showing = box.style.display === 'block';
+  box.style.display = showing ? 'none' : 'block';
+  if(showing) return;
+  if(!originMap){
+    const start = (state.origin && state.origin.lat) ? [state.origin.lat, state.origin.lng] : [-12.086, -76.998];
+    originMap = L.map('origin-map').setView(start, 15);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(originMap);
+    if(state.origin && state.origin.lat){
+      originMarker = L.marker(start, {draggable:true}).addTo(originMap);
+      originMarker.on('dragend', saveOriginFromMarker);
+    }
+    originMap.on('click', (e)=>{
+      if(originMarker) originMap.removeLayer(originMarker);
+      originMarker = L.marker(e.latlng, {draggable:true}).addTo(originMap);
+      originMarker.on('dragend', saveOriginFromMarker);
+      saveOriginFromMarker();
+    });
+  }
+  setTimeout(()=>originMap.invalidateSize(), 50);
+});
+async function saveOriginFromMarker(){
+  if(!originMarker) return;
+  const {lat,lng} = originMarker.getLatLng();
+  const address = document.getElementById('f-origin').value.trim() || 'Punto marcado en el mapa';
+  state.origin = { address, lat, lng };
+  await save();
+  const st = document.getElementById('origin-status');
+  st.style.display='block'; st.textContent = 'Origen guardado desde el mapa ✓';
+}
+
 // ---------- CAMPOS CON "NO HAY DATO" EDITABLE ----------
 function fieldSpan(p, field, label){
   const val = p[field];
   if(val) return `<span class="field-val">${label?label+': ':''}${val}</span>`;
   return `<span class="field-missing" data-edit="${field}" data-id="${p.id}">${label?label+': ':''}No hay dato ✎</span>`;
+}
+function pkgNumberSpan(p){
+  if(p.number) return `<span class="pkg-num field-edit" data-edit="number" data-id="${p.id}">#${p.number} ✎</span>`;
+  return `<span class="pkg-num field-missing" data-edit="number" data-id="${p.id}">No hay dato ✎</span>`;
 }
 function cardExtras(p){
   const distritoLine = p.district
@@ -587,7 +670,7 @@ function cardExtras(p){
 }
 function attachFieldEdit(containerId){
   document.getElementById(containerId).addEventListener('click', async (e)=>{
-    const el = e.target.closest('.field-missing'); if(!el) return;
+    const el = e.target.closest('[data-edit]'); if(!el) return;
     const field = el.dataset.edit; const id = el.dataset.id;
     const pkg = state.packages.find(p=>p.id===id); if(!pkg) return;
     const labelNames = {phone:'teléfono', user:'usuario', district:'distrito', number:'número de paquete'};
@@ -612,9 +695,10 @@ function renderLoaded(){
   list.innerHTML = today.map(p=>`
     <div class="stop-card" style="margin-bottom:8px;">
       <div class="stop-top">
-        <div><span class="pkg-num">${p.number?("#"+p.number):fieldSpan(p,"number")}</span> &nbsp; <span class="tag ${p.provider.toLowerCase()}">${p.provider}</span></div>
+        <div>${pkgNumberSpan(p)} &nbsp; <span class="tag ${p.provider.toLowerCase()}">${p.provider}</span></div>
         <button class="btn ghost small" data-act="delete-pkg" data-id="${p.id}" style="color:var(--accent);border-color:var(--accent);padding:3px 8px;">Eliminar</button>
       </div>
+      ${p.photo?`<a href="${p.photo}" target="_blank"><img src="${p.photo}" class="pkg-photo" alt="etiqueta"></a>`:''}
       <div class="stop-name">${p.name||'(sin nombre)'}</div>
       <div class="stop-addr">${p.address}</div>
       ${cardExtras(p)}
@@ -703,9 +787,10 @@ function renderRoute(){
       <div class="stop" data-n="${i+1}">
         <div class="stop-card">
           <div class="stop-top">
-            <div><span class="pkg-num">${p.number?("#"+p.number):fieldSpan(p,"number")}</span> &nbsp; <span class="tag ${p.provider.toLowerCase()}">${p.provider}</span></div>
+            <div>${pkgNumberSpan(p)} &nbsp; <span class="tag ${p.provider.toLowerCase()}">${p.provider}</span></div>
             <a class="calllink${p.phone?'':' field-missing'}" ${p.phone?`href="tel:${p.phone}"`:''} data-edit="${p.phone?'':'phone'}" data-id="${p.id}">Llamar</a>
           </div>
+          ${p.photo?`<a href="${p.photo}" target="_blank"><img src="${p.photo}" class="pkg-photo" alt="etiqueta"></a>`:''}
           <div class="stop-name">${p.name||'(sin nombre)'}</div>
           <div class="stop-addr">${p.address}</div>
           ${cardExtras(p)}
