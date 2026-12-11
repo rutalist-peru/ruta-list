@@ -603,6 +603,20 @@ document.getElementById('btn-save-pkg').addEventListener('click', async ()=>{
   toast('Paquete agregado');
 });
 
+function renderOriginStatus(){
+  const input = document.getElementById('f-origin');
+  const st = document.getElementById('origin-status');
+  if(state.origin && state.origin.address){
+    input.value = state.origin.address;
+    st.style.display='block';
+    st.textContent = state.origin.lat
+      ? `✓ Origen guardado: ${state.origin.address}`
+      : `⚠ Origen guardado (sin ubicar en el mapa): ${state.origin.address}`;
+  } else {
+    st.style.display='none';
+  }
+}
+
 document.getElementById('btn-save-origin').addEventListener('click', async ()=>{
   const address = document.getElementById('f-origin').value.trim();
   if(!address) return;
@@ -611,7 +625,7 @@ document.getElementById('btn-save-origin').addEventListener('click', async ()=>{
   const geo = await geocode(address);
   state.origin = { address, lat: geo?geo.lat:null, lng: geo?geo.lng:null };
   await save();
-  st.textContent = geo ? 'Origen guardado ✓' : 'Guardado, pero no se pudo ubicar en mapa';
+  renderOriginStatus();
 });
 
 // ---------- MARCAR ORIGEN TOCANDO EL MAPA (alternativa si la búsqueda de dirección falla) ----------
@@ -644,8 +658,7 @@ async function saveOriginFromMarker(){
   const address = document.getElementById('f-origin').value.trim() || 'Punto marcado en el mapa';
   state.origin = { address, lat, lng };
   await save();
-  const st = document.getElementById('origin-status');
-  st.style.display='block'; st.textContent = 'Origen guardado desde el mapa ✓';
+  renderOriginStatus();
 }
 
 // ---------- CAMPOS CON "NO HAY DATO" EDITABLE ----------
@@ -657,6 +670,10 @@ function fieldSpan(p, field, label){
 function pkgNumberSpan(p){
   if(p.number) return `<span class="pkg-num field-edit" data-edit="number" data-id="${p.id}">#${p.number} ✎</span>`;
   return `<span class="pkg-num field-missing" data-edit="number" data-id="${p.id}">No hay dato ✎</span>`;
+}
+function addressSpan(p){
+  if(p.address) return `<div class="stop-addr field-edit" data-edit="address" data-id="${p.id}">${p.address} ✎</div>`;
+  return `<div class="stop-addr field-missing" data-edit="address" data-id="${p.id}">No hay dato ✎</div>`;
 }
 function cardExtras(p){
   const distritoLine = p.district
@@ -674,11 +691,11 @@ function attachFieldEdit(containerId){
     const el = e.target.closest('[data-edit]'); if(!el) return;
     const field = el.dataset.edit; const id = el.dataset.id;
     const pkg = state.packages.find(p=>p.id===id); if(!pkg) return;
-    const labelNames = {phone:'teléfono', user:'usuario', district:'distrito', number:'número de paquete'};
+    const labelNames = {phone:'teléfono', user:'usuario', district:'distrito', number:'número de paquete', address:'dirección'};
     const val = prompt(`Ingresar ${labelNames[field]||field}:`, pkg[field]||'');
     if(val===null) return;
     pkg[field] = val.trim();
-    if(field==='district' && pkg.address){
+    if((field==='district'||field==='address') && pkg.address){
       const geo = await geocode(pkg.address, pkg.district);
       if(geo){ pkg.lat=geo.lat; pkg.lng=geo.lng; }
     }
@@ -701,7 +718,7 @@ function renderLoaded(){
       </div>
       ${p.photo?`<a href="${p.photo}" target="_blank"><img src="${p.photo}" class="pkg-photo" alt="etiqueta"></a>`:''}
       <div class="stop-name">${p.name||'(sin nombre)'}</div>
-      <div class="stop-addr">${p.address}</div>
+      ${addressSpan(p)}
       ${cardExtras(p)}
     </div>`).join('');
 }
@@ -833,7 +850,7 @@ function renderRoute(){
           </div>
           ${p.photo?`<a href="${p.photo}" target="_blank"><img src="${p.photo}" class="pkg-photo" alt="etiqueta"></a>`:''}
           <div class="stop-name">${p.name||'(sin nombre)'}</div>
-          <div class="stop-addr">${p.address}</div>
+          ${addressSpan(p)}
           ${cardExtras(p)}
           ${p.note?`<div class="note" style="display:block;">${p.note}</div>`:''}
           <div class="stop-actions">
@@ -936,6 +953,7 @@ document.getElementById('btn-recalcular').addEventListener('click', ()=>{
       st.textContent = '⚠ Te desviaste de la ruta sin marcar el motivo. Si es Claro o algo personal, selecciónalo arriba.';
     } else {
       state.origin = { address: 'Ubicación actual', lat: here.lat, lng: here.lng };
+      renderOriginStatus();
       computeRoute();
       st.textContent = reason==='claro' ? 'Ruta recalculada desde tu ubicación tras atender Claro ✓' : 'Ruta recalculada tras tu desvío personal ✓';
     }
@@ -1007,6 +1025,7 @@ function renderHistory(){
 
 renderLoaded();
 renderRoute();
+renderOriginStatus();
 })();
 </script>
 </body>
